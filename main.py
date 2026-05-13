@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import queue
+import re
+import tkinter as tk
+from typing import Optional
+
+import customtkinter as ctk
+import numpy as np
+from PIL import Image
+
+from camera_engine import CameraEngine, FlipMode
+
+
+class App(ctk.CTk):
+    def __init__(self) -> None:
+        super().__init__()
+
+        ctk.set_appearance_mode("System")
+        ctk.set_default_color_theme("blue")
+
+        self.title("Camera Inverter (Virtual Camera)")
+        self.geometry("520x430")
+        self.minsize(520, 430)
+
+        self._engine = CameraEngine(preferred_fps=30, preview_max_size=420)
+
+        self._preview_queue: queue.Queue[np.ndarray] = queue.Queue(maxsize=1)
+        self._status_queue: queue.Queue[str] = queue.Queue(maxsize=10)
+        self._preview_image: Optional[ctk.CTkImage] = None
+
+        self._device_values: list[str] = []
+        self._selected_device = tk.StringVar(value="")
+        self._selected_flip = tk.StringVar(value="Mirror")
+
+        self._build_ui()
+        self._refresh_devices()
+
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.after(30, self._pump_queues)
+
+    def _build_ui(self) -> None:
+        root = ctk.CTkFrame(self)
+        root.pack(fill="both", expand=True, padx=14, pady=14)
+
+        top = ctk.CTkFrame(root)
+        top.pack(fill="x", padx=10, pady=(10, 8))
+
+        ctk.CTkLabel(top, text="Physical Camera").grid(row=0, column=0, sticky="w", padx=(8, 6), pady=(10, 4))
+        self._device_menu = ctk.CTkOptionMenu(
+            top,
+            variable=self._selected_device,
+            values=["(Scanning...)"],
+            command=self._on_device_change,
+        )
+        self._device_menu.grid(row=1, column=0, sticky="ew", padx=(8, 6), pady=(0, 10))
+
+        self._refresh_btn = ctk.CTkButton(top, text="Refresh", width=110, command=self._refresh_devices)
+        self._refresh_btn.grid(row=1, column=1, sticky="e", padx=(6, 8), pady=(0, 10))
+
+        ctk.CTkLabel(top, text="Flip Mode").grid(row=0, column=2, sticky="w", padx=(12, 6), pady=(10, 4))
+        self._flip_menu = ctk.CTkOptionMenu(
+            top,
+            variable=self._selected_flip,
+            values=["Normal", "Mirror", "Vertical"],
+            command=self._on_flip_change,
+            width=140,
+        )
+        self._flip_menu.grid(row=1, column=2, sticky="e", padx=(12, 8), pady=(0, 10))
+
+        top.grid_columnconfigure(0, weight=1)
+        top.grid_columnconfigure(2, weight=0)
+
+        controls = ctk.CTkFrame(root)
+        controls.pack(fill="x", padx=10, pady=(0, 8))
+
+        self._start_btn = ctk.CTkButton(controls, text="Start Virtual Camera", command=self._toggle_start)
+        self._start_btn.pack(side="left", padx=10, pady=10)
+
+        self._status = ctk.CTkLabel(controls, text="Idle.", anchor="w")
+        self._status.pack(side="left", fill="x", expand=True, padx=(10, 10), pady=10)
+
+        preview_frame = ctk.CTkFrame(root)
+        preview_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+        ctk.CTkLabel(preview_frame, text="Preview").pack(anchor="w", padx=10, pady=(10, 6))
+        self._preview_label = ctk.CTkLabel(preview_frame, text="No preview yet.", width=460, height=280)
+        self._preview_label.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+    def _refresh_devices(self) -> None:
+        cameras = self._engine.list_cameras(max_index=10)
+        if not cameras:
+            self._device_values = ["(No cameras found)"]
+            self._device_menu.configure(values=self._device_values)
+            self._selected_device.set(self._device_values[0])
+            self._start_btn.configure(state="disabled")
+            self._set_status("No cameras detected.")
+            return
+
+        self._device_values = [f"{c.label} (Index {c.index})" for c in cameras]
+        self._device_menu.configure(values=self._device_values)
+        if self._selected_device.get() not in self._device_values:
+            self._selected_device.set(self._device_values[0])
+        self._start_btn.configure(state="normal")
+        self._set_status("Ready.")
+
+    def _parse_device_index(self) -> Optional[int]:
+        value = self._selected_device.get()
+        m = re.search(r"Index\s+(\d+)\)", value)
+        if not m:
+            return None
+        return int(m.group(1))
+
+    def _get_flip_mode(self) -> FlipMode:
+        value = self._selected_flip.get()
+        if value not in ("Normal", "Mirror", "Vertical"):
+            return "Mirror"
+        return value  # type: ignore[return-value]
+
+    def _toggle_start(self) -> None:
+        if self._engine.is_running():
+            self._engine.stop()
+            self._start_btn.configure(text="Start Virtual Camera")
+            return
+
+        idx = self._parse_device_index()
+        if idx is None:
+            self._set_status("Select a valid camera.")
+            return
+
+        self._engine.start(
+            camera_index=idx,
+            flip_mode=self._get_flip_mode(),
+            frame_callback=self._on_frame_from_engine,
+            status_callback=self._on_status_from_engine,
+            virtual_backend=None,
+        )
+        self._start_btn.configure(text="Stop")
+
+    def _on_device_change(self, _value: str) -> None:
+        if not self._engine.is_running():
+            return
+        idx = self._parse_device_index()
+        if idx is None:
+            return
+        self._engine.configure(camera_index=idx)
+
+    def _on_flip_change(self, _value: str) -> None:
+        self._engine.configure(flip_mode=self._get_flip_mode())
+
+    def _on_frame_from_engine(self, rgb_frame: np.ndarray) -> None:
+        try:
+            while True:
+                self._preview_queue.get_nowait()
+        except queue.Empty:
+            pass
+        try:
+            self._preview_queue.put_nowait(rgb_frame)
+        except queue.Full:
+            pass
+
+    def _on_status_from_engine(self, message: str) -> None:
+        try:
+            self._status_queue.put_nowait(message)
+        except queue.Full:
+            pass
+
+    def _set_status(self, message: str) -> None:
+        self._status.configure(text=message)
+
+    def _pump_queues(self) -> None:
+        try:
+            while True:
+                msg = self._status_queue.get_nowait()
+                self._set_status(msg)
+        except queue.Empty:
+            pass
+
+        try:
+            frame = self._preview_queue.get_nowait()
+            self._update_preview(frame)
+        except queue.Empty:
+            pass
+
+        self.after(30, self._pump_queues)
+
+    def _update_preview(self, rgb_frame: np.ndarray) -> None:
+        img = Image.fromarray(rgb_frame)
+
+        label_w = max(1, self._preview_label.winfo_width())
+        label_h = max(1, self._preview_label.winfo_height())
+        max_w = max(1, label_w - 20)
+        max_h = max(1, label_h - 20)
+
+        w, h = img.size
+        scale = min(max_w / float(w), max_h / float(h))
+        new_w = max(1, int(w * scale))
+        new_h = max(1, int(h * scale))
+
+        img = img.resize((new_w, new_h), Image.Resampling.BILINEAR)
+
+        ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(new_w, new_h))
+        self._preview_image = ctk_img
+        self._preview_label.configure(image=ctk_img, text="")
+
+    def _on_close(self) -> None:
+        try:
+            self._engine.stop()
+        finally:
+            self.destroy()
+
+
+def main() -> None:
+    app = App()
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    main()

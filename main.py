@@ -16,8 +16,8 @@ class App(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
 
-        ctk.set_appearance_mode("System")
-        ctk.set_default_color_theme("blue")
+        ctk.set_appearance_mode("Dark")
+        ctk.set_default_color_theme("dark-blue")
 
         self.title("Camera Inverter (Virtual Camera)")
         self.geometry("560x460")
@@ -40,8 +40,8 @@ class App(ctk.CTk):
         self.after(30, self._pump_queues)
 
     def _build_ui(self) -> None:
-        corner = 0
-        root = ctk.CTkFrame(self, corner_radius=corner)
+        corner = 14
+        root = ctk.CTkFrame(self, corner_radius=corner, fg_color=("gray95", "gray10"))
         root.pack(fill="both", expand=True, padx=16, pady=16)
 
         header = ctk.CTkFrame(root, corner_radius=corner)
@@ -57,7 +57,13 @@ class App(ctk.CTk):
             text_color=("gray35", "gray70"),
         ).pack(anchor="w", padx=10, pady=(0, 10))
 
-        top = ctk.CTkFrame(root, corner_radius=corner, border_width=1)
+        top = ctk.CTkFrame(
+            root,
+            corner_radius=corner,
+            border_width=1,
+            fg_color=("gray92", "gray13"),
+            border_color=("gray80", "gray25"),
+        )
         top.pack(fill="x", padx=12, pady=(0, 10))
 
         ctk.CTkLabel(top, text="Physical Camera").grid(
@@ -99,7 +105,13 @@ class App(ctk.CTk):
         top.grid_columnconfigure(0, weight=1)
         top.grid_columnconfigure(2, weight=0)
 
-        controls = ctk.CTkFrame(root, corner_radius=corner, border_width=1)
+        controls = ctk.CTkFrame(
+            root,
+            corner_radius=corner,
+            border_width=1,
+            fg_color=("gray92", "gray13"),
+            border_color=("gray80", "gray25"),
+        )
         controls.pack(fill="x", padx=12, pady=(0, 10))
 
         self._start_btn = ctk.CTkButton(
@@ -119,7 +131,13 @@ class App(ctk.CTk):
         )
         self._status.pack(side="left", fill="x", expand=True, padx=(10, 10), pady=10)
 
-        preview_frame = ctk.CTkFrame(root, corner_radius=corner, border_width=1)
+        preview_frame = ctk.CTkFrame(
+            root,
+            corner_radius=corner,
+            border_width=1,
+            fg_color=("gray92", "gray13"),
+            border_color=("gray80", "gray25"),
+        )
         preview_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
         ctk.CTkLabel(preview_frame, text="Preview").pack(anchor="w", padx=10, pady=(10, 6))
@@ -127,7 +145,8 @@ class App(ctk.CTk):
             preview_frame,
             text="No preview yet.",
             corner_radius=corner,
-            fg_color=("gray92", "gray18"),
+            fg_color=("gray90", "gray16"),
+            text_color=("gray20", "gray80"),
         )
         self._preview_label.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 

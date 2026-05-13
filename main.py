@@ -20,8 +20,8 @@ class App(ctk.CTk):
         ctk.set_default_color_theme("blue")
 
         self.title("Camera Inverter (Virtual Camera)")
-        self.geometry("520x430")
-        self.minsize(520, 430)
+        self.geometry("560x460")
+        self.minsize(560, 460)
 
         self._engine = CameraEngine(preferred_fps=30, preview_max_size=420)
 
@@ -40,51 +40,95 @@ class App(ctk.CTk):
         self.after(30, self._pump_queues)
 
     def _build_ui(self) -> None:
-        root = ctk.CTkFrame(self)
-        root.pack(fill="both", expand=True, padx=14, pady=14)
+        corner = 0
+        root = ctk.CTkFrame(self, corner_radius=corner)
+        root.pack(fill="both", expand=True, padx=16, pady=16)
 
-        top = ctk.CTkFrame(root)
-        top.pack(fill="x", padx=10, pady=(10, 8))
+        header = ctk.CTkFrame(root, corner_radius=corner)
+        header.pack(fill="x", padx=12, pady=(12, 10))
+        ctk.CTkLabel(
+            header,
+            text="Virtual Camera Mirror / Inverter",
+            font=ctk.CTkFont(size=16, weight="bold"),
+        ).pack(anchor="w", padx=10, pady=(10, 2))
+        ctk.CTkLabel(
+            header,
+            text="Select a camera, choose a flip mode, then start streaming to a virtual camera device.",
+            text_color=("gray35", "gray70"),
+        ).pack(anchor="w", padx=10, pady=(0, 10))
 
-        ctk.CTkLabel(top, text="Physical Camera").grid(row=0, column=0, sticky="w", padx=(8, 6), pady=(10, 4))
+        top = ctk.CTkFrame(root, corner_radius=corner, border_width=1)
+        top.pack(fill="x", padx=12, pady=(0, 10))
+
+        ctk.CTkLabel(top, text="Physical Camera").grid(
+            row=0, column=0, sticky="w", padx=(10, 8), pady=(10, 4)
+        )
         self._device_menu = ctk.CTkOptionMenu(
             top,
             variable=self._selected_device,
             values=["(Scanning...)"],
             command=self._on_device_change,
+            corner_radius=corner,
+            height=34,
         )
-        self._device_menu.grid(row=1, column=0, sticky="ew", padx=(8, 6), pady=(0, 10))
+        self._device_menu.grid(row=1, column=0, sticky="ew", padx=(10, 8), pady=(0, 10))
 
-        self._refresh_btn = ctk.CTkButton(top, text="Refresh", width=110, command=self._refresh_devices)
-        self._refresh_btn.grid(row=1, column=1, sticky="e", padx=(6, 8), pady=(0, 10))
+        self._refresh_btn = ctk.CTkButton(
+            top,
+            text="Refresh",
+            width=110,
+            height=34,
+            corner_radius=corner,
+            command=self._refresh_devices,
+        )
+        self._refresh_btn.grid(row=1, column=1, sticky="e", padx=(8, 10), pady=(0, 10))
 
-        ctk.CTkLabel(top, text="Flip Mode").grid(row=0, column=2, sticky="w", padx=(12, 6), pady=(10, 4))
-        self._flip_menu = ctk.CTkOptionMenu(
+        ctk.CTkLabel(top, text="Flip Mode").grid(
+            row=0, column=2, sticky="w", padx=(12, 8), pady=(10, 4)
+        )
+        self._flip_menu = ctk.CTkSegmentedButton(
             top,
             variable=self._selected_flip,
             values=["Normal", "Mirror", "Vertical"],
             command=self._on_flip_change,
-            width=140,
+            corner_radius=corner,
+            height=34,
         )
-        self._flip_menu.grid(row=1, column=2, sticky="e", padx=(12, 8), pady=(0, 10))
+        self._flip_menu.grid(row=1, column=2, sticky="e", padx=(12, 10), pady=(0, 10))
 
         top.grid_columnconfigure(0, weight=1)
         top.grid_columnconfigure(2, weight=0)
 
-        controls = ctk.CTkFrame(root)
-        controls.pack(fill="x", padx=10, pady=(0, 8))
+        controls = ctk.CTkFrame(root, corner_radius=corner, border_width=1)
+        controls.pack(fill="x", padx=12, pady=(0, 10))
 
-        self._start_btn = ctk.CTkButton(controls, text="Start Virtual Camera", command=self._toggle_start)
+        self._start_btn = ctk.CTkButton(
+            controls,
+            text="Start Virtual Camera",
+            height=38,
+            corner_radius=corner,
+            command=self._toggle_start,
+        )
         self._start_btn.pack(side="left", padx=10, pady=10)
 
-        self._status = ctk.CTkLabel(controls, text="Idle.", anchor="w")
+        self._status = ctk.CTkLabel(
+            controls,
+            text="Idle.",
+            anchor="w",
+            text_color=("gray25", "gray80"),
+        )
         self._status.pack(side="left", fill="x", expand=True, padx=(10, 10), pady=10)
 
-        preview_frame = ctk.CTkFrame(root)
-        preview_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        preview_frame = ctk.CTkFrame(root, corner_radius=corner, border_width=1)
+        preview_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
         ctk.CTkLabel(preview_frame, text="Preview").pack(anchor="w", padx=10, pady=(10, 6))
-        self._preview_label = ctk.CTkLabel(preview_frame, text="No preview yet.", width=460, height=280)
+        self._preview_label = ctk.CTkLabel(
+            preview_frame,
+            text="No preview yet.",
+            corner_radius=corner,
+            fg_color=("gray92", "gray18"),
+        )
         self._preview_label.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 
     def _refresh_devices(self) -> None:

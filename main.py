@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import queue
 import re
+import sys
 import tkinter as tk
 from typing import Optional
 
@@ -22,6 +24,7 @@ class App(ctk.CTk):
         self.title("Camera Inverter (Virtual Camera)")
         self.geometry("560x460")
         self.minsize(560, 460)
+        self._apply_window_icon()
 
         self._engine = CameraEngine(preferred_fps=30, preview_max_size=420)
 
@@ -38,6 +41,21 @@ class App(ctk.CTk):
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(30, self._pump_queues)
+
+    @staticmethod
+    def _resource_path(relative_path: str) -> str:
+        base = getattr(sys, "_MEIPASS", os.path.abspath(os.path.dirname(__file__)))
+        return os.path.join(base, relative_path)
+
+    def _apply_window_icon(self) -> None:
+        icon_path = self._resource_path("app.ico")
+        try:
+            if os.path.exists(icon_path):
+                self.iconbitmap(icon_path)
+            else:
+                self.iconbitmap(sys.executable)
+        except Exception:
+            pass
 
     def _build_ui(self) -> None:
         corner = 14
